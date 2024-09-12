@@ -1,0 +1,16 @@
+[package]
+name = "lighthouse-router"
+version = "0.1.0"
+edition = "2021"
+description = "Off-chain DEX route discovery on Solana"
+license = "Apache-2.0"
+
+[dependencies]
+solana-sdk = "1.17"
+solana-client = "1.17"
+tokio = { version = "1", features = ["full"] }
+anyhow = "1"
+
+[[bin]]
+name = "lighthouse"
+path = "src/main.rs"

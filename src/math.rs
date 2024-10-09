@@ -1,12 +1,12 @@
 // Constant-product AMM math: x * y = k.
 //
-// Given reserves (x, y) and an input amount dx, the output dy that keeps
-// k invariant is:
+// dy = (y * dx_eff) / (x + dx_eff), where dx_eff is dx net of fees.
 //
-//      dy = (y * dx_eff) / (x + dx_eff)
+// To avoid precision loss we don't divide by BPS_DENOM until the very end:
 //
-// where dx_eff = dx * (10_000 - fee_bps) / 10_000 is the input net of fees
-// (fees stay in the pool and accrue to LPs).
+//      num = (BPS - fee) * dx * y
+//      den = BPS * x + (BPS - fee) * dx
+//      dy  = num / den
 //
 // All computations use u128 internally to avoid overflow on big reserves.
 
@@ -26,15 +26,17 @@ pub fn cp_quote_out_with_fee(
         return 0;
     }
     let bps = fee_bps as u128;
-    if bps >= BPS_DENOM as u128 {
+    let bps_denom = BPS_DENOM as u128;
+    if bps >= bps_denom {
         return 0;
     }
     let x = reserve_in as u128;
     let y = reserve_out as u128;
     let dx = amount_in as u128;
-    let dx_eff = dx * (BPS_DENOM as u128 - bps) / BPS_DENOM as u128;
-    let num = y * dx_eff;
-    let den = x + dx_eff;
+
+    let net = bps_denom - bps;
+    let num = net * dx * y;
+    let den = bps_denom * x + net * dx;
     (num / den) as u64
 }
 
@@ -43,9 +45,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn balanced_pool_half_input() {
-        let out = cp_quote_out(1_000_000, 1_000_000, 1_000);
-        assert_eq!(out, 999);
+    fn balanced_pool_no_fee() {
+        // dy = 1_000_000 * 1_000 / 1_001_000 = 999 (rounded down)
+        assert_eq!(cp_quote_out(1_000_000, 1_000_000, 1_000), 999);
     }
 
     #[test]
@@ -64,7 +66,11 @@ mod tests {
         let no_fee = cp_quote_out_with_fee(1_000_000, 1_000_000, 1_000, 0);
         let fee = cp_quote_out_with_fee(1_000_000, 1_000_000, 1_000, 30);
         assert!(fee < no_fee);
-        // ~0.3% less, give or take rounding
-        assert!(fee >= 996 && fee <= 998, "fee output = {}", fee);
+    }
+
+    #[test]
+    fn fee_25bps_known_value() {
+        // (9975 * 1000 * 1_000_000) / (10000 * 1_000_000 + 9975 * 1000) = 996
+        assert_eq!(cp_quote_out_with_fee(1_000_000, 1_000_000, 1_000, 25), 996);
     }
 }

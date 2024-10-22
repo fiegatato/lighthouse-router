@@ -1,5 +1,7 @@
 use solana_sdk::pubkey::Pubkey;
 
+use crate::pool::Quoter;
+
 #[derive(Debug, Clone)]
 pub struct Pool {
     pub address: Pubkey,
@@ -16,8 +18,20 @@ pub enum Side {
     BtoA,
 }
 
-impl Pool {
-    pub fn quote(&self, side: Side, amount_in: u64) -> u64 {
+impl Quoter for Pool {
+    fn venue(&self) -> &'static str {
+        "constant-product"
+    }
+
+    fn address(&self) -> Pubkey {
+        self.address
+    }
+
+    fn mints(&self) -> (Pubkey, Pubkey) {
+        (self.mint_a, self.mint_b)
+    }
+
+    fn quote(&self, side: Side, amount_in: u64) -> u64 {
         let (rin, rout) = match side {
             Side::AtoB => (self.reserve_a, self.reserve_b),
             Side::BtoA => (self.reserve_b, self.reserve_a),

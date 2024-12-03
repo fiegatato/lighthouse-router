@@ -3,9 +3,11 @@ pub mod graph;
 pub mod math;
 pub mod pool;
 pub mod raydium;
+pub mod router;
 pub mod types;
 
 pub use error::{Result, RouterError};
 pub use graph::Graph;
 pub use pool::Quoter;
+pub use router::{best_direct, Route, RouteStep};
 pub use types::{Pool, Side};

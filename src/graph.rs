@@ -52,3 +52,24 @@ impl<Q: Quoter> Graph<Q> {
         self.adj.len()
     }
 }
+
+/// Weight to use for shortest-path-style negative-cycle search.
+///
+/// We define edge weight as -log(price_to / price_from), so that summing
+/// weights along a cycle yields -log(product_of_prices). A negative sum
+/// (i.e. product > 1) signals a profitable arbitrage cycle.
+///
+/// The probe size matters: a tiny probe approximates the marginal price
+/// without much price impact, which is what we want for cycle detection.
+pub fn edge_log_weight<Q: Quoter>(graph: &Graph<Q>, edge: &Edge, probe: u64) -> Option<f64> {
+    let pool = &graph.pools[edge.pool_idx];
+    let out = pool.quote(edge.side, probe);
+    if out == 0 || probe == 0 {
+        return None;
+    }
+    let ratio = out as f64 / probe as f64;
+    if ratio <= 0.0 {
+        return None;
+    }
+    Some(-ratio.ln())
+}

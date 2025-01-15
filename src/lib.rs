@@ -1,3 +1,4 @@
+pub mod cache;
 pub mod error;
 pub mod graph;
 pub mod math;
@@ -9,5 +10,5 @@ pub mod types;
 pub use error::{Result, RouterError};
 pub use graph::Graph;
 pub use pool::Quoter;
-pub use router::{best_direct, Route, RouteStep};
+pub use router::{best_direct, best_route, Route, RouteStep};
 pub use types::{Pool, Side};

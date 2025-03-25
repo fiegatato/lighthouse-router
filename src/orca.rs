@@ -6,7 +6,13 @@
 
 use solana_sdk::pubkey::Pubkey;
 
+use crate::pool::Quoter;
+use crate::types::Side;
+
 const WHIRLPOOL_DISCRIMINATOR: [u8; 8] = [63, 149, 209, 12, 225, 128, 99, 9];
+
+/// Q64.64 fixed-point one.
+const Q64: u128 = 1u128 << 64;
 
 #[derive(Debug, Clone)]
 pub struct Whirlpool {
@@ -73,3 +79,70 @@ fn pubkey_at(d: &[u8], o: usize) -> Option<Pubkey> {
     let bytes: [u8; 32] = d.get(o..o + 32)?.try_into().ok()?;
     Some(Pubkey::new_from_array(bytes))
 }
+
+impl Whirlpool {
+    /// Single-tick-range quote. This is exact while the swap stays inside
+    /// the current tick's liquidity range; for larger trades that cross
+    /// boundaries the caller has to walk the tick arrays (see tick.rs).
+    pub fn quote_in_range(&self, side: Side, amount_in: u64) -> u64 {
+        if self.liquidity == 0 || amount_in == 0 {
+            return 0;
+        }
+        let l = self.liquidity;
+        let sp = self.sqrt_price_x64;
+        let net = (10_000u128 - self.fee_rate_bps as u128)
+            .saturating_mul(amount_in as u128)
+            / 10_000u128;
+        if net == 0 {
+            return 0;
+        }
+
+        // Concentrated liquidity update for an exact-input swap that stays
+        // in the current range. Derivation:
+        //   AtoB:  1/sqrt(P') = 1/sqrt(P) + dx_net / L
+        //   BtoA:  sqrt(P')   = sqrt(P)   + dy_net / L
+        // The output is then L * |sqrt(P') - sqrt(P)| (or the reciprocal
+        // form for the other side), accounting for the Q64.64 scaling.
+        let result: Option<u128> = match side {
+            Side::AtoB => {
+                let num = l.checked_mul(sp)?;
+                let term = net.checked_mul(sp)? / Q64;
+                let den = l.checked_add(term)?;
+                if den == 0 {
+                    return 0;
+                }
+                let sp_new = num / den;
+                Some(l.checked_mul(sp.saturating_sub(sp_new))? / Q64)
+            }
+            Side::BtoA => {
+                let sp_new = sp.checked_add(net.checked_mul(Q64)? / l)?;
+                let diff = sp_new.saturating_sub(sp);
+                let num = l.checked_mul(diff)?.checked_mul(Q64)?;
+                let den = sp_new.checked_mul(sp)?;
+                if den == 0 {
+                    return 0;
+                }
+                Some(num / den)
+            }
+        };
+        result
+            .and_then(|v| u64::try_from(v).ok())
+            .unwrap_or(0)
+    }
+}
+
+impl Quoter for Whirlpool {
+    fn venue(&self) -> &'static str {
+        "orca-whirlpool"
+    }
+    fn address(&self) -> Pubkey {
+        self.address
+    }
+    fn mints(&self) -> (Pubkey, Pubkey) {
+        (self.mint_a, self.mint_b)
+    }
+    fn quote(&self, side: Side, amount_in: u64) -> u64 {
+        self.quote_in_range(side, amount_in)
+    }
+}
+

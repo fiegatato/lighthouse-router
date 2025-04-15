@@ -84,8 +84,48 @@ impl Whirlpool {
     /// Single-tick-range quote. This is exact while the swap stays inside
     /// the current tick's liquidity range; for larger trades that cross
     /// boundaries the caller has to walk the tick arrays (see tick.rs).
+    /// Conservative ceiling on input amount before the swap would leave
+    /// the current tick's liquidity range. We use the next tick boundary
+    /// derived from `tick_spacing` and approximate the max in-range input.
+    /// If the requested amount exceeds this, callers should fall back to
+    /// a tick-walking implementation; for now we just refuse to quote.
+    pub fn max_in_range_input(&self, side: Side) -> u128 {
+        // sqrt_price_at_tick(t) ≈ 1.0001^(t/2). For the current tick,
+        // the next boundary is current_tick ± tick_spacing.
+        let l = self.liquidity;
+        let sp = self.sqrt_price_x64;
+        let spacing = self.tick_spacing.max(1) as f64;
+        let cur = self.current_tick as f64;
+        let target_tick = match side {
+            Side::AtoB => cur - spacing, // price moves down for AtoB
+            Side::BtoA => cur + spacing,
+        };
+        let target_sp = (1.0001_f64.powf(target_tick / 2.0) * Q64 as f64) as u128;
+        // Approximate input that brings sqrt-price to target.
+        match side {
+            Side::AtoB => {
+                if target_sp == 0 || sp == 0 {
+                    return 0;
+                }
+                // dx ≈ L * (1/sqrt(P_t) - 1/sqrt(P)) * Q64
+                let inv_t = Q64.checked_mul(Q64).unwrap_or(u128::MAX) / target_sp;
+                let inv_c = Q64.checked_mul(Q64).unwrap_or(u128::MAX) / sp;
+                l.saturating_mul(inv_t.saturating_sub(inv_c)) / Q64
+            }
+            Side::BtoA => {
+                // dy ≈ L * (sqrt(P_t) - sqrt(P))
+                l.saturating_mul(target_sp.saturating_sub(sp)) / Q64
+            }
+        }
+    }
+
     pub fn quote_in_range(&self, side: Side, amount_in: u64) -> u64 {
         if self.liquidity == 0 || amount_in == 0 {
+            return 0;
+        }
+        // Refuse to quote if the input would cross into the next tick range.
+        // The caller can split or fall back to a tick-walking route.
+        if (amount_in as u128) > self.max_in_range_input(side) {
             return 0;
         }
         let l = self.liquidity;

@@ -3,6 +3,7 @@ pub mod error;
 pub mod graph;
 pub mod math;
 pub mod orca;
+pub mod phoenix;
 pub mod pool;
 pub mod raydium;
 pub mod router;

@@ -19,3 +19,43 @@ pub trait Quoter {
     /// would produce, given the pool's current state.
     fn quote(&self, side: Side, amount_in: u64) -> u64;
 }
+
+/// Sum type holding any concrete pool. We dispatch through this so the
+/// router and graph can be generic over a single type while still mixing
+/// venues at runtime.
+pub enum AnyPool {
+    ConstantProduct(crate::types::Pool),
+    Whirlpool(crate::orca::Whirlpool),
+    Phoenix(crate::phoenix::OrderBook),
+}
+
+impl Quoter for AnyPool {
+    fn venue(&self) -> &'static str {
+        match self {
+            AnyPool::ConstantProduct(p) => p.venue(),
+            AnyPool::Whirlpool(p) => p.venue(),
+            AnyPool::Phoenix(p) => p.venue(),
+        }
+    }
+    fn address(&self) -> Pubkey {
+        match self {
+            AnyPool::ConstantProduct(p) => p.address(),
+            AnyPool::Whirlpool(p) => p.address(),
+            AnyPool::Phoenix(p) => p.address(),
+        }
+    }
+    fn mints(&self) -> (Pubkey, Pubkey) {
+        match self {
+            AnyPool::ConstantProduct(p) => p.mints(),
+            AnyPool::Whirlpool(p) => p.mints(),
+            AnyPool::Phoenix(p) => p.mints(),
+        }
+    }
+    fn quote(&self, side: Side, amount_in: u64) -> u64 {
+        match self {
+            AnyPool::ConstantProduct(p) => p.quote(side, amount_in),
+            AnyPool::Whirlpool(p) => p.quote(side, amount_in),
+            AnyPool::Phoenix(p) => p.quote(side, amount_in),
+        }
+    }
+}

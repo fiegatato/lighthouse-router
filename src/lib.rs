@@ -1,4 +1,5 @@
 pub mod cache;
+pub mod client;
 pub mod error;
 pub mod graph;
 pub mod math;
@@ -9,6 +10,7 @@ pub mod raydium;
 pub mod router;
 pub mod types;
 
+pub use client::SolanaClient;
 pub use error::{Result, RouterError};
 pub use graph::Graph;
 pub use pool::{AnyPool, Quoter};

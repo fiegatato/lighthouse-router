@@ -1,3 +1,4 @@
+pub mod arbitrage;
 pub mod cache;
 pub mod client;
 pub mod error;
@@ -10,6 +11,7 @@ pub mod raydium;
 pub mod router;
 pub mod types;
 
+pub use arbitrage::{find_negative_cycle, ArbCycle};
 pub use client::SolanaClient;
 pub use error::{Result, RouterError};
 pub use graph::Graph;

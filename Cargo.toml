@@ -15,3 +15,7 @@ clap = { version = "4", features = ["derive"] }
 [[bin]]
 name = "lighthouse"
 path = "src/bin/lighthouse.rs"
+
+[[bin]]
+name = "route_search_bench"
+path = "benches/route_search.rs"

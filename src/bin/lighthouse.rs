@@ -28,6 +28,15 @@ enum Commands {
         #[arg(long, default_value_t = 3)]
         max_hops: usize,
     },
+    /// Search for arbitrage cycles starting from a given mint.
+    Arb {
+        #[arg(long)]
+        start: String,
+        #[arg(long, default_value_t = 1_000_000)]
+        probe: u64,
+        #[arg(long, default_value_t = 4)]
+        max_len: usize,
+    },
 }
 
 fn parse_pubkey(s: &str) -> Result<Pubkey> {
@@ -50,6 +59,18 @@ async fn main() -> Result<()> {
             println!(
                 "(stub) quote {} -> {} amount {} hops {} via {}",
                 from, to, amount, max_hops, cli.rpc
+            );
+        }
+        Commands::Arb {
+            start,
+            probe,
+            max_len,
+        } => {
+            let _start = parse_pubkey(&start)?;
+            // TODO: load pools, run find_negative_cycle
+            println!(
+                "(stub) arb start={} probe={} max_len={} via {}",
+                start, probe, max_len, cli.rpc
             );
         }
     }

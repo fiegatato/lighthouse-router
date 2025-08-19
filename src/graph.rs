@@ -27,6 +27,9 @@ impl<Q: Quoter> Graph<Q> {
     pub fn build(pools: Vec<Q>) -> Self {
         let mut adj: HashMap<Pubkey, Vec<Edge>> = HashMap::new();
         for (i, p) in pools.iter().enumerate() {
+            if !p.is_active() {
+                continue;
+            }
             let (a, b) = p.mints();
             adj.entry(a).or_default().push(Edge {
                 pool_idx: i,

@@ -112,6 +112,9 @@ impl Quoter for OrderBook {
     fn quote(&self, side: Side, amount_in: u64) -> u64 {
         self.quote_walk(side, amount_in)
     }
+    fn is_active(&self) -> bool {
+        !self.bids.is_empty() || !self.asks.is_empty()
+    }
 }
 
 #[cfg(test)]

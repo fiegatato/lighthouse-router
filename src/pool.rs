@@ -18,6 +18,13 @@ pub trait Quoter {
     /// Quote how much output a swap of `amount_in` in `side` direction
     /// would produce, given the pool's current state.
     fn quote(&self, side: Side, amount_in: u64) -> u64;
+
+    /// Whether the pool currently has any liquidity. Defaults to true; the
+    /// graph builder uses this to skip pools that would only ever quote 0
+    /// (and could otherwise show up in cycle reconstruction with NaN weights).
+    fn is_active(&self) -> bool {
+        true
+    }
 }
 
 /// Sum type holding any concrete pool. We dispatch through this so the
@@ -56,6 +63,13 @@ impl Quoter for AnyPool {
             AnyPool::ConstantProduct(p) => p.quote(side, amount_in),
             AnyPool::Whirlpool(p) => p.quote(side, amount_in),
             AnyPool::Phoenix(p) => p.quote(side, amount_in),
+        }
+    }
+    fn is_active(&self) -> bool {
+        match self {
+            AnyPool::ConstantProduct(p) => p.is_active(),
+            AnyPool::Whirlpool(p) => p.is_active(),
+            AnyPool::Phoenix(p) => p.is_active(),
         }
     }
 }

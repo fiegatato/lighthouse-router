@@ -184,5 +184,8 @@ impl Quoter for Whirlpool {
     fn quote(&self, side: Side, amount_in: u64) -> u64 {
         self.quote_in_range(side, amount_in)
     }
+    fn is_active(&self) -> bool {
+        self.liquidity > 0
+    }
 }
 

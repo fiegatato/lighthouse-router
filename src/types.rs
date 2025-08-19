@@ -38,4 +38,7 @@ impl Quoter for Pool {
         };
         crate::math::cp_quote_out_with_fee(rin, rout, amount_in, self.fee_bps)
     }
+    fn is_active(&self) -> bool {
+        self.reserve_a > 0 && self.reserve_b > 0
+    }
 }

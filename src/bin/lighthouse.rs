@@ -1,5 +1,6 @@
 use anyhow::{anyhow, Result};
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
+use serde::Serialize;
 use solana_sdk::pubkey::Pubkey;
 use std::str::FromStr;
 
@@ -13,11 +14,20 @@ struct Cli {
     /// Solana RPC URL.
     #[arg(long, env = "SOLANA_RPC_URL", default_value = "https://api.mainnet-beta.solana.com")]
     rpc: String,
+
+    /// Output format.
+    #[arg(long, value_enum, default_value_t = OutputFormat::Text)]
+    format: OutputFormat,
+}
+
+#[derive(Copy, Clone, ValueEnum)]
+enum OutputFormat {
+    Text,
+    Json,
 }
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Quote the best route between two mints for a given input amount.
     Quote {
         #[arg(long)]
         from: String,
@@ -28,7 +38,6 @@ enum Commands {
         #[arg(long, default_value_t = 3)]
         max_hops: usize,
     },
-    /// Search for arbitrage cycles starting from a given mint.
     Arb {
         #[arg(long)]
         start: String,
@@ -39,6 +48,23 @@ enum Commands {
     },
 }
 
+#[derive(Serialize)]
+struct QuoteOut<'a> {
+    from: &'a str,
+    to: &'a str,
+    amount_in: u64,
+    max_hops: usize,
+    rpc: &'a str,
+}
+
+#[derive(Serialize)]
+struct ArbOut<'a> {
+    start: &'a str,
+    probe: u64,
+    max_len: usize,
+    rpc: &'a str,
+}
+
 fn parse_pubkey(s: &str) -> Result<Pubkey> {
     Pubkey::from_str(s).map_err(|e| anyhow!("invalid pubkey {}: {}", s, e))
 }
@@ -47,31 +73,31 @@ fn parse_pubkey(s: &str) -> Result<Pubkey> {
 async fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
-        Commands::Quote {
-            from,
-            to,
-            amount,
-            max_hops,
-        } => {
+        Commands::Quote { from, to, amount, max_hops } => {
             let _from = parse_pubkey(&from)?;
             let _to = parse_pubkey(&to)?;
-            // TODO: load pools, run router, print route
-            println!(
-                "(stub) quote {} -> {} amount {} hops {} via {}",
-                from, to, amount, max_hops, cli.rpc
-            );
+            let payload = QuoteOut {
+                from: &from, to: &to, amount_in: amount,
+                max_hops, rpc: &cli.rpc,
+            };
+            match cli.format {
+                OutputFormat::Json => println!("{}", serde_json::to_string(&payload)?),
+                OutputFormat::Text => println!(
+                    "(stub) quote {} -> {} amount {} hops {} via {}",
+                    payload.from, payload.to, payload.amount_in, payload.max_hops, payload.rpc
+                ),
+            }
         }
-        Commands::Arb {
-            start,
-            probe,
-            max_len,
-        } => {
+        Commands::Arb { start, probe, max_len } => {
             let _start = parse_pubkey(&start)?;
-            // TODO: load pools, run find_negative_cycle
-            println!(
-                "(stub) arb start={} probe={} max_len={} via {}",
-                start, probe, max_len, cli.rpc
-            );
+            let payload = ArbOut { start: &start, probe, max_len, rpc: &cli.rpc };
+            match cli.format {
+                OutputFormat::Json => println!("{}", serde_json::to_string(&payload)?),
+                OutputFormat::Text => println!(
+                    "(stub) arb start={} probe={} max_len={} via {}",
+                    payload.start, payload.probe, payload.max_len, payload.rpc
+                ),
+            }
         }
     }
     Ok(())

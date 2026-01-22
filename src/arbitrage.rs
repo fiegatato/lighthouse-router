@@ -58,7 +58,10 @@ pub fn find_negative_cycle<Q: Quoter>(
                 };
                 let alt = du + w;
                 let cur = dist.get(&edge.to).copied().unwrap_or(f64::INFINITY);
-                if alt + 1e-12 < cur {
+                // Tightened epsilon: a balanced cycle relaxes by ~1e-15 due
+                // to f64 rounding through ln(); 1e-9 keeps real arbs but
+                // rejects phantom cycles. See tests/arb_regression.rs.
+                if alt + 1e-9 < cur {
                     dist.insert(edge.to, alt);
                     pred.insert(edge.to, (*u, edge.pool_idx));
                     last_relaxed = Some(edge.to);

@@ -27,6 +27,36 @@ slippage protection in production: keep using something else.
 - Bellman-Ford negative-cycle detection for marginal-price arbitrage scans.
 - A `lighthouse` CLI that wires it all up against an RPC endpoint.
 
+## Architecture
+
+```
+┌────────────────┐     ┌──────────────────┐     ┌──────────────┐
+│  Solana RPC    │ ──► │  client::fetch_  │ ──► │  decoders    │
+│  (mainnet/RPC) │     │  many (parallel) │     │  raydium /   │
+└────────────────┘     └──────────────────┘     │  orca /      │
+                                                │  phoenix     │
+                                                └──────┬───────┘
+                                                       │ AnyPool
+                                                       ▼
+                              ┌────────────┐   ┌───────────────┐
+                              │  cache     │ ◄─┤  pool::Quoter │
+                              │  (TTL)     │   └──────┬────────┘
+                              └────────────┘          │
+                                                      ▼
+                                              ┌───────────────┐
+                                              │  graph::Graph │
+                                              └──┬──────────┬─┘
+                                                 │          │
+                                       router::best_route   │
+                                                            ▼
+                                                arbitrage::find_negative_cycle
+```
+
+The `Quoter` trait is the seam between pool decoding and routing — every
+DEX integration needs to provide `mints()`, `quote()`, and `is_active()`.
+`AnyPool` is the runtime sum type the graph stores, so the router doesn't
+need to be generic over each concrete venue.
+
 ## Install & Run
 
 ```bash

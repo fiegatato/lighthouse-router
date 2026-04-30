@@ -96,9 +96,16 @@ impl Whirlpool {
         let sp = self.sqrt_price_x64;
         let spacing = self.tick_spacing.max(1) as f64;
         let cur = self.current_tick as f64;
+        // The next *crossing* boundary is the next tick that lies on a
+        // multiple of `tick_spacing`. We were previously stepping a full
+        // `tick_spacing` from current_tick regardless of where the current
+        // tick sits in its range, which over-estimated the headroom by up
+        // to one spacing on the wrong side and under-estimated by one on
+        // the right. Round to the nearest multiple of spacing instead.
+        let cur_quant = (cur / spacing).floor() * spacing;
         let target_tick = match side {
-            Side::AtoB => cur - spacing, // price moves down for AtoB
-            Side::BtoA => cur + spacing,
+            Side::AtoB => cur_quant,            // price moves down for AtoB
+            Side::BtoA => cur_quant + spacing,  // price moves up for BtoA
         };
         let target_sp = (1.0001_f64.powf(target_tick / 2.0) * Q64 as f64) as u128;
         // Approximate input that brings sqrt-price to target.

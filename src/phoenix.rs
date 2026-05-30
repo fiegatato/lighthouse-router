@@ -38,7 +38,7 @@ pub struct OrderBook {
 impl OrderBook {
     /// Walk one side of the book until `amount_in` is consumed.
     pub fn quote_walk(&self, side: Side, amount_in: u64) -> u64 {
-        if amount_in == 0 {
+        if amount_in == 0 || self.taker_fee_bps >= 10_000 {
             return 0;
         }
         let net_in = (amount_in as u128)

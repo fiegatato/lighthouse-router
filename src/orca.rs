@@ -127,7 +127,7 @@ impl Whirlpool {
     }
 
     pub fn quote_in_range(&self, side: Side, amount_in: u64) -> u64 {
-        if self.liquidity == 0 || amount_in == 0 {
+        if self.liquidity == 0 || amount_in == 0 || self.fee_rate_bps >= 10_000 {
             return 0;
         }
         // Refuse to quote if the input would cross into the next tick range.
@@ -150,13 +150,13 @@ impl Whirlpool {
         //   BtoA:  sqrt(P')   = sqrt(P)   + dy_net / L
         // The output is then L * |sqrt(P') - sqrt(P)| (or the reciprocal
         // form for the other side), accounting for the Q64.64 scaling.
-        let result: Option<u128> = match side {
+        let result: Option<u128> = (|| match side {
             Side::AtoB => {
                 let num = l.checked_mul(sp)?;
                 let term = net.checked_mul(sp)? / Q64;
                 let den = l.checked_add(term)?;
                 if den == 0 {
-                    return 0;
+                    return None;
                 }
                 let sp_new = num / den;
                 Some(l.checked_mul(sp.saturating_sub(sp_new))? / Q64)
@@ -167,11 +167,11 @@ impl Whirlpool {
                 let num = l.checked_mul(diff)?.checked_mul(Q64)?;
                 let den = sp_new.checked_mul(sp)?;
                 if den == 0 {
-                    return 0;
+                    return None;
                 }
                 Some(num / den)
             }
-        };
+        })();
         result
             .and_then(|v| u64::try_from(v).ok())
             .unwrap_or(0)

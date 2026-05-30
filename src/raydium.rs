@@ -13,15 +13,17 @@ pub fn decode_amm_info(_data: &[u8]) -> Option<Pool> {
 }
 
 #[allow(dead_code)]
-fn read_pubkey(data: &[u8], offset: usize) -> Pubkey {
-    let mut bytes = [0u8; 32];
-    bytes.copy_from_slice(&data[offset..offset + 32]);
-    Pubkey::new_from_array(bytes)
+fn read_pubkey(data: &[u8], offset: usize) -> Option<Pubkey> {
+    let end = offset.checked_add(32)?;
+    let slice = data.get(offset..end)?;
+    let bytes: [u8; 32] = slice.try_into().ok()?;
+    Some(Pubkey::new_from_array(bytes))
 }
 
 #[allow(dead_code)]
-fn read_u64(data: &[u8], offset: usize) -> u64 {
-    let mut bytes = [0u8; 8];
-    bytes.copy_from_slice(&data[offset..offset + 8]);
-    u64::from_le_bytes(bytes)
+fn read_u64(data: &[u8], offset: usize) -> Option<u64> {
+    let end = offset.checked_add(8)?;
+    let slice = data.get(offset..end)?;
+    let bytes: [u8; 8] = slice.try_into().ok()?;
+    Some(u64::from_le_bytes(bytes))
 }

@@ -3,6 +3,7 @@ use clap::{Parser, Subcommand, ValueEnum};
 use serde::Serialize;
 use solana_sdk::pubkey::Pubkey;
 use std::str::FromStr;
+use url::Url;
 
 #[derive(Parser)]
 #[command(name = "lighthouse")]
@@ -65,6 +66,17 @@ struct ArbOut<'a> {
     rpc: &'a str,
 }
 
+fn redact_rpc_url(raw: &str) -> String {
+    match Url::parse(raw) {
+        Ok(u) => {
+            let host = u.host_str().unwrap_or("<unknown>");
+            let scheme = u.scheme();
+            format!("{scheme}://{host}")
+        }
+        Err(_) => "<invalid-url>".to_string(),
+    }
+}
+
 fn parse_pubkey(s: &str) -> Result<Pubkey> {
     Pubkey::from_str(s).map_err(|e| anyhow!("invalid pubkey {}: {}", s, e))
 }
@@ -76,9 +88,10 @@ async fn main() -> Result<()> {
         Commands::Quote { from, to, amount, max_hops } => {
             let _from = parse_pubkey(&from)?;
             let _to = parse_pubkey(&to)?;
+            let safe_rpc = redact_rpc_url(&cli.rpc);
             let payload = QuoteOut {
                 from: &from, to: &to, amount_in: amount,
-                max_hops, rpc: &cli.rpc,
+                max_hops, rpc: &safe_rpc,
             };
             match cli.format {
                 OutputFormat::Json => println!("{}", serde_json::to_string(&payload)?),
@@ -90,7 +103,8 @@ async fn main() -> Result<()> {
         }
         Commands::Arb { start, probe, max_len } => {
             let _start = parse_pubkey(&start)?;
-            let payload = ArbOut { start: &start, probe, max_len, rpc: &cli.rpc };
+            let safe_rpc = redact_rpc_url(&cli.rpc);
+            let payload = ArbOut { start: &start, probe, max_len, rpc: &safe_rpc };
             match cli.format {
                 OutputFormat::Json => println!("{}", serde_json::to_string(&payload)?),
                 OutputFormat::Text => println!(
